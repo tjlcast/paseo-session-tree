@@ -14,3 +14,5 @@ export const sendDraft=defineRpc({name:'drafts.send',input:z.object({...scope,id
 export const restoreDraft=defineRpc({name:'drafts.restore',input:z.object({...scope,id:z.string(),revision:z.number()}),output:draftSchema});
 
 export const saveAffixes=defineRpc({name:'drafts.affixes',input:z.object({...scope,prefix:z.string(),suffix:z.string(),revision:z.number()}),output:z.object({prefix:z.string(),suffix:z.string(),revision:z.number()})});
+export const archiveDraft=defineRpc({name:'drafts.archive',input:z.object({...scope,id:z.string(),revision:z.number()}),output:draftSchema});
+export const archiveAllDrafts=defineRpc({name:'drafts.archive-all',input:z.object({...scope,expected:z.array(z.object({id:z.string(),revision:z.number()}))}),output:z.object({drafts:z.array(draftSchema)})});
