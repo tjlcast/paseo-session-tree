@@ -1,8 +1,12 @@
 import type { PluginServerContext } from '@getpaseo/plugin/server';
 import type { PaseoAgentTimelineHandle } from '@getpaseo/client';
 import { transcript } from '../shared/transcript';
+import {partitionTranscript,formatMessages,type TranscriptMessage} from '../shared/transcript-parts';
 type Item={type:string;text?:string};
-export function formatTranscript(items:ReadonlyArray<Item>){const messages=items.filter(i=>(i.type==='user_message'||i.type==='assistant_message')&&i.text?.trim());return {text:messages.map(i=>`${i.type==='user_message'?'User':'Assistant'}:\n${i.text!.trim()}`).join('\n\n'),count:messages.length};}
+export function formatTranscript(items:ReadonlyArray<Item>){
+ const messages:TranscriptMessage[]=items.filter(i=>(i.type==='user_message'||i.type==='assistant_message')&&i.text?.trim()).map(i=>({role:i.type==='user_message'?'user':'assistant',text:i.text!}));
+ return {messages,text:formatMessages(messages),count:messages.length,...partitionTranscript(messages)};
+}
 export async function fetchTranscript(timeline:Pick<PaseoAgentTimelineHandle,'refetch'>){
  let page=await timeline.refetch({direction:'tail',limit:250});const epoch=page.epoch;const chunks:Item[][]=[];
  for(;;){if(page.error||page.staleCursor||page.gap||page.epoch!==epoch)throw new Error('会话历史发生变化或读取不完整，请重新复制');chunks.unshift(page.entries.map(e=>e.item));if(!page.hasOlder)break;

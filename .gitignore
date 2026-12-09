@@ -22,3 +22,5 @@ dist/
 
 /plugin/workspace-favorites.json
 /plugin/workspace-favorites.json.tmp
+
+/plugin/.compression-workspaces/

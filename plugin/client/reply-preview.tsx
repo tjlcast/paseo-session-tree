@@ -1,17 +1,17 @@
 import { useAgent,useRpc,type PluginAgentPanelProps } from '@getpaseo/plugin/client';
 import { ReplyHover } from './reply-hover';
 import { Drafts } from './drafts';
-import { CopyAction,IconAction } from './copy-action';
-import { transcript } from '../shared/transcript';
-import { ScrollView, copyText } from '@getpaseo/plugin/client/ui';
+import {IconAction} from './copy-action';
+import {TranscriptCopy} from './transcript-copy';
+import { ScrollView } from '@getpaseo/plugin/client/ui';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator,Text,View,Pressable } from 'react-native';
 import { latestReply,readReply } from '../shared/replies';
 export function ReplyPreview({id,title,current,hostId,workspaceId,colors,detail,onSelect,onOpen,onNavigate}:{id:string;title:string;current:boolean;hostId:string;workspaceId:string;colors:PluginAgentPanelProps['theme']['colors'];detail:string;onSelect:()=>void;onOpen?:()=>void;onNavigate?:(id:string)=>void}){
- const get=useRpc(latestReply),read=useRpc(readReply),exportText=useRpc(transcript),qc=useQueryClient();
- const [copying,setCopying]=useState(false),[copyStatus,setCopyStatus]=useState('');
- async function copy(){if(copying)return;setCopying(true);setCopyStatus('');try{const result=await exportText({workspaceId,agentId:id});if(!result.count){setCopyStatus('暂无可复制的对话文本');return;}await copyText(result.text);setCopyStatus(`已复制 ${result.count} 条文本消息`);}catch(e){setCopyStatus(`复制失败：${e instanceof Error?e.message:String(e)}`);}finally{setCopying(false);}}const [expanded,setExpanded]=useState(false),[error,setError]=useState('');
+ const get=useRpc(latestReply),read=useRpc(readReply),qc=useQueryClient();
+ const [copyStatus,setCopyStatus]=useState('');
+ const [expanded,setExpanded]=useState(false),[error,setError]=useState('');
  const status=useAgent(id,a=>({status:a.status,activity:a.lastActivityAt}));
  const key=['latest-reply',hostId,workspaceId,id,status?.status,status?.activity];
  const reply=useQuery({queryKey:key,queryFn:()=>get({workspaceId,agentId:id}),enabled:status?.status!=='running',refetchInterval:15000,placeholderData:previous=>previous});
@@ -23,7 +23,7 @@ export function ReplyPreview({id,title,current,hostId,workspaceId,colors,detail,
    {expanded?<ScrollView style={{maxHeight:220}}><Text selectable style={{color:colors.foreground,fontSize:12,lineHeight:18}}>{reply.data.text}</Text></ScrollView>:<ReplyHover text={reply.data.text} colors={colors}/>}
    <Pressable accessibilityRole="button" onPress={()=>{setExpanded(!expanded);void mark();}}><Text style={{color:colors.accent,fontSize:11}}>{expanded?'收起回复':'查看完整回复'}</Text></Pressable>
   </View>:null}
-  <View style={{flexDirection:'row',alignItems:'center',gap:7}}><IconAction icon="LocateFixed" label="会话定位" colors={colors} disabled={!onOpen} onPress={()=>{onOpen?.();void mark();}}/><CopyAction busy={copying} colors={colors} onPress={()=>void copy()}/><Drafts onForked={onNavigate} agentId={id} workspaceId={workspaceId} hostId={hostId} title={title} colors={colors}/></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:7}}><IconAction icon="LocateFixed" label="会话定位" colors={colors} disabled={!onOpen} onPress={()=>{onOpen?.();void mark();}}/><TranscriptCopy workspaceId={workspaceId} agentId={id} colors={colors} onStatus={setCopyStatus}/><Drafts onForked={onNavigate} agentId={id} workspaceId={workspaceId} hostId={hostId} title={title} colors={colors}/></View>
   {copyStatus?<Text style={{color:colors.foregroundMuted,fontSize:11}}>{copyStatus}</Text>:null}
   {error||reply.error?<Text style={{color:colors.foregroundMuted,fontSize:11}}>{error||'最新回复暂时无法读取'}</Text>:null}
  </View>;

@@ -1,3 +1,4 @@
+import {registerCompression} from './server/compression';
 import {registerWorkspaceFavorites} from './server/workspaces';
 import type { PluginServerContext, PluginHandlerContext } from '@getpaseo/plugin/server';
 import { readFile, writeFile, rename } from 'node:fs/promises';
@@ -20,6 +21,7 @@ export default function contribute(server:PluginServerContext){
  const stopDrafts=registerDrafts(server);
  registerReplies(server);
  registerTranscript(server);
+ const stopCompression=registerCompression(server);
  registerFork(server);
  server.handle(readLinks,async({workspaceId})=>merged(workspaceId,(await read())[workspaceId]||{links:[],order:[]}));
  async function save(input:{workspaceId:string;child:string;parent:string|null;before?:string|null;siblings?:string[]},context:PluginHandlerContext){
@@ -32,5 +34,5 @@ export default function contribute(server:PluginServerContext){
    data[workspaceId]=state;await writeFile(path+'.tmp',JSON.stringify(data,null,2),{mode:0o600});await rename(path+'.tmp',path);result=await merged(workspaceId,state);
   });serial=work.catch(()=>{});await work;return result;
  }
- server.handle(writeLink,save);server.handle(moveNode,save);return ()=>{stopDrafts();};
+ server.handle(writeLink,save);server.handle(moveNode,save);return ()=>{stopCompression();stopDrafts();};
 }
