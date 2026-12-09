@@ -1,6 +1,7 @@
 import type { PluginServerContext, PluginHandlerContext } from '@getpaseo/plugin/server';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { readLinks, writeLink, moveNode } from './shared/lineage';
+import { registerTranscript } from './server/transcript';
 import { registerReplies } from './server/replies';
 import { detect } from './server/auto-lineage';
 import { assertParent, reorder, type Edge } from './shared/tree';
@@ -13,6 +14,7 @@ async function merged(workspaceId:string,state:State){let auto:Edge[]=[];try{aut
 async function validate(context:PluginHandlerContext,workspaceId:string,ids:string[]){for(const id of new Set(ids)){const result=await context.paseo.agents.ref(id).refresh();if(!result||result.agent.workspaceId!==workspaceId)throw new Error('会话已不可用或不在当前工作空间');}}
 export default function contribute(server:PluginServerContext){
  registerReplies(server);
+ registerTranscript(server);
  server.handle(readLinks,async({workspaceId})=>merged(workspaceId,(await read())[workspaceId]||{links:[],order:[]}));
  async function save(input:{workspaceId:string;child:string;parent:string|null;before?:string|null;siblings?:string[]},context:PluginHandlerContext){
   let result:{edges:Edge[];order:string[]}={edges:[],order:[]};
