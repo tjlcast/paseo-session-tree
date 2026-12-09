@@ -68,3 +68,12 @@ export function attachReplyHover(target:unknown,text:string,colors:{surface2:str
  browser.addEventListener('pointerdown',outside,true);browser.addEventListener('keydown',key);browser.addEventListener('scroll',scroll,true);browser.addEventListener('resize',hide);
  return ()=>{hide();anchor.removeEventListener('pointerenter',enter);anchor.removeEventListener('pointerleave',leave);browser.removeEventListener('pointerdown',outside,true);browser.removeEventListener('keydown',key);browser.removeEventListener('scroll',scroll,true);browser.removeEventListener('resize',hide);};
 }
+
+export function attachDraftSaveShortcut(target:unknown,save:()=>void):()=>void {
+ if(Platform.OS!=='web')return ()=>{};
+ const resolve=typeof target==='function'?target as ()=>unknown:()=>target;
+ type Key={key:string;ctrlKey:boolean;metaKey:boolean;altKey:boolean;shiftKey:boolean;repeat:boolean;isComposing:boolean;preventDefault():void;stopPropagation():void};
+ const browser=window as unknown as {document:{activeElement:unknown};addEventListener(name:string,fn:(e:Key)=>void,capture:boolean):void;removeEventListener(name:string,fn:(e:Key)=>void,capture:boolean):void};
+ const listener=(e:Key)=>{const editor=resolve() as {contains?(node:unknown):boolean}|null;if(e.key?.toLowerCase()!=='s'||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.isComposing||!editor?.contains?.(browser.document.activeElement))return;e.preventDefault();e.stopPropagation();if(!e.repeat)save();};
+ browser.addEventListener('keydown',listener,true);return ()=>browser.removeEventListener('keydown',listener,true);
+}

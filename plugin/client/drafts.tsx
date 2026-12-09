@@ -1,15 +1,17 @@
 import type {PluginAgentPanelProps} from '@getpaseo/plugin/client';
 import {IconAction} from './copy-action';
 import {orderedDrafts} from '../shared/draft-order';
+import {attachDraftSaveShortcut} from './web';
 import {ReplyHover} from './reply-hover';
 import {useAgent,useRpc} from '@getpaseo/plugin/client';
 import {Icon,Modal,ScrollView,TextInput} from '@getpaseo/plugin/client/ui';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Pressable,Text,View,Switch} from 'react-native';
 import {listDrafts,createDraft,saveDraft,archiveDraft,archiveAllDrafts,sendDraft,restoreDraft,saveAffixes,type Draft} from '../shared/drafts';
 export function Drafts({agentId,workspaceId,hostId,title,colors:c}:{agentId:string;workspaceId:string;hostId:string;title:string;colors:PluginAgentPanelProps['theme']['colors']}){
  const list=useRpc(listDrafts),create=useRpc(createDraft),save=useRpc(saveDraft),archiveOne=useRpc(archiveDraft),archiveAll=useRpc(archiveAllDrafts),send=useRpc(sendDraft),restore=useRpc(restoreDraft),setAffixes=useRpc(saveAffixes),qc=useQueryClient();const scope={workspaceId,agentId},key=['drafts',hostId,workspaceId,agentId];
+ const editorRef=useRef<View>(null);const shortcutSave=useRef(()=>{});
  const agentStatus=useAgent(agentId,a=>a.status);
  const [archived,setArchived]=useState(false);
  const [settingsBuffer,setSettingsBuffer]=useState<{prefix:string;suffix:string;revision:number}|null>(null);
@@ -25,6 +27,8 @@ export function Drafts({agentId,workspaceId,hostId,title,colors:c}:{agentId:stri
  function update(d:Draft){qc.setQueryData(key,(old:typeof query.data)=>({...old,settings:old?.settings||settings,drafts:old?.drafts.some(x=>x.id===d.id)?old.drafts.map(x=>x.id===d.id?d:x):[d,...(old?.drafts||[])]}));setBuffers(old=>{const next={...old};delete next[d.id];return next;});}
  async function run(work:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');try{await work();}catch(e){setNotice(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
  async function persist(d:Draft){const b=buffers[d.id];if(!b||!isDirty(d))return d;const saved=await save({...scope,id:d.id,text:b.text,applyAffixes:b.applyAffixes,revision:b.revision});update(saved);return saved;}
+ shortcutSave.current=()=>{if(!busy&&!archived&&!confirmArchiveAll&&current)void run(async()=>{await persist(current);});};
+ useEffect(()=>{if(open&&!archived&&current)return attachDraftSaveShortcut(()=>editorRef.current,()=>shortcutSave.current());},[open,archived,current?.id]);
  const sendDisabled=!text.trim()||confirmArchiveAll||agentStatus==='running'||agentStatus==='initializing'||current?.delivery==='sending'||current?.delivery==='uncertain';
  async function dispatch(archive:boolean){await run(async()=>{if(!current)return;const config=await persistSettings();const d=await persist(current);try{update(await send({...scope,id:d.id,revision:d.revision,archive,affixRevision:config.revision}));}catch(e){await query.refetch();throw e;}});}
  async function persistSettings(){if(!settingsDirty)return settings;const saved=await setAffixes({...scope,prefix,suffix,revision:settingsBuffer?.revision??settings.revision});qc.setQueryData(key,(old:typeof query.data)=>({...old,drafts:old?.drafts||[],settings:saved}));setSettingsBuffer(null);return saved;}
@@ -49,7 +53,7 @@ export function Drafts({agentId,workspaceId,hostId,title,colors:c}:{agentId:stri
      <View style={{borderWidth:1,borderColor:c.border,borderRadius:12,backgroundColor:c.surface0,padding:12,gap:8}}>
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:c.foreground,fontSize:12}}>应用会话前缀与后缀</Text><Switch accessibilityLabel="当前草稿应用前后缀" value={applyAffixes} disabled={busy||confirmArchiveAll||archived} onValueChange={value=>edit({applyAffixes:value})} trackColor={{true:c.accent,false:c.border}}/></View>
       {affixPreview('前缀',prefix)}
-      <TextInput key={current?.id} accessibilityLabel="草稿内容" multiline scrollEnabled editable={!busy&&!confirmArchiveAll&&!archived} autoFocus textAlignVertical="top" placeholder="记录你的想法…\n\n支持多行长文本，可以随时切换草稿。" placeholderTextColor={c.foregroundMuted} value={text} onChangeText={value=>edit({text:value})} style={{color:c.foreground,fontSize:14,lineHeight:22,minHeight:180,maxHeight:300}}/>
+      <View ref={editorRef} collapsable={false}><TextInput key={current?.id} accessibilityLabel="草稿内容" multiline scrollEnabled editable={!busy&&!confirmArchiveAll&&!archived} autoFocus textAlignVertical="top" placeholder="记录你的想法…\n\n支持多行长文本，可以随时切换草稿。" placeholderTextColor={c.foregroundMuted} value={text} onChangeText={value=>edit({text:value})} style={{color:c.foreground,fontSize:14,lineHeight:22,minHeight:180,maxHeight:300}}/></View>
       {affixPreview('后缀',suffix)}
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:c.foregroundMuted,fontSize:11}}>{text.length.toLocaleString()} 字符 · {dirtyCurrent?'未保存':current?.delivery==='sent'?'✓ 已发送':current?.delivery==='sending'||current?.delivery==='uncertain'?'发送结果待核对':'已保存'}</Text>{button(busy?'处理中…':'保存草稿',()=>void run(async()=>{if(current)await persist(current);}),!dirtyCurrent||archived)}</View>
      </View>
