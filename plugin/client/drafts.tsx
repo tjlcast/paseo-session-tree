@@ -1,4 +1,5 @@
 import type {PluginAgentPanelProps} from '@getpaseo/plugin/client';
+import {ReplyHover} from './reply-hover';
 import {useAgent,useRpc} from '@getpaseo/plugin/client';
 import {Icon,Modal,ScrollView,TextInput} from '@getpaseo/plugin/client/ui';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
@@ -27,6 +28,7 @@ export function Drafts({agentId,workspaceId,hostId,title,colors:c}:{agentId:stri
  async function persistSettings(){if(!settingsDirty)return settings;const saved=await setAffixes({...scope,prefix,suffix,revision:settingsBuffer?.revision??settings.revision});qc.setQueryData(key,(old:typeof query.data)=>({...old,drafts:old?.drafts||[],settings:saved}));setSettingsBuffer(null);return saved;}
  function editSettings(patch:Partial<{prefix:string;suffix:string}>){setSettingsBuffer(old=>({...settings,...old,...patch}));}
  function close(){if(busy)return;setConfirmClear(false);if(dirty.length||settingsDirty){setConfirmClose(true);return;}setOpen(false);setConfirmClose(false);}
+ const affixPreview=(label:string,value:string)=>applyAffixes&&value.trim()?<View style={{padding:9,gap:4,borderRadius:6,borderLeftWidth:3,borderLeftColor:c.accent,backgroundColor:c.surface2}}><Text style={{color:c.foregroundMuted,fontSize:10,fontWeight:'600'}}>{label}{settingsDirty?' · 设置未保存':''}</Text><ReplyHover text={value} colors={c}/></View>:null;
  const button=(label:string,action:()=>void,disabled=false,danger=false)=><Pressable accessibilityRole="button" disabled={disabled||busy} onPress={action} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:7,borderWidth:1,borderColor:c.border,backgroundColor:c.surface2,opacity:disabled||busy?.5:1}}><Text style={{fontSize:12,color:danger?c.statusDanger:c.foreground}}>{label}</Text></Pressable>;
  return <>
   <Pressable accessibilityRole="button" accessibilityLabel={`草稿，${activeCount} 条，已归档 ${archiveCount} 条`} onPress={()=>{setOpen(true);setNotice('');}} style={({pressed})=>({padding:7,borderRadius:5,position:'relative',backgroundColor:pressed?c.surface2:'transparent'})}><Icon name="NotebookPen" size={16} color={c.foregroundMuted}/>{activeCount?<View pointerEvents="none" style={{position:'absolute',top:-5,right:-7,minWidth:17,alignItems:'center',borderRadius:8,backgroundColor:c.surface0,paddingHorizontal:3}}><Text style={{color:c.statusWarning,fontSize:11,fontWeight:'700'}}>{activeCount>99?'99+':activeCount}</Text></View>:null}</Pressable>
@@ -44,7 +46,9 @@ export function Drafts({agentId,workspaceId,hostId,title,colors:c}:{agentId:stri
      {archived?<Text style={{color:c.foregroundMuted,fontSize:12}}>已归档内容仅供查看，可重新发送；需要编辑时先恢复到草稿箱。</Text>:null}
      <View style={{borderWidth:1,borderColor:c.border,borderRadius:12,backgroundColor:c.surface0,padding:12,gap:8}}>
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:c.foreground,fontSize:12}}>应用会话前缀与后缀</Text><Switch accessibilityLabel="当前草稿应用前后缀" value={applyAffixes} disabled={busy||confirmClear||archived} onValueChange={value=>edit({applyAffixes:value})} trackColor={{true:c.accent,false:c.border}}/></View>
+      {affixPreview('前缀',prefix)}
       <TextInput key={current?.id} accessibilityLabel="草稿内容" multiline scrollEnabled editable={!busy&&!confirmClear&&!archived} autoFocus textAlignVertical="top" placeholder="记录你的想法…\n\n支持多行长文本，可以随时切换草稿。" placeholderTextColor={c.foregroundMuted} value={text} onChangeText={value=>edit({text:value})} style={{color:c.foreground,fontSize:14,lineHeight:22,minHeight:180,maxHeight:300}}/>
+      {affixPreview('后缀',suffix)}
       <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:c.foregroundMuted,fontSize:11}}>{text.length.toLocaleString()} 字符 · {dirtyCurrent?'未保存':current?.delivery==='sent'?'✓ 已发送':current?.delivery==='sending'||current?.delivery==='uncertain'?'发送结果待核对':'已保存'}</Text>{button(busy?'处理中…':'保存草稿',()=>void run(async()=>{if(current)await persist(current);}),!dirtyCurrent||archived)}</View>
      </View>
 
