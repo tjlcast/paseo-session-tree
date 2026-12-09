@@ -1,0 +1,1 @@
+{"id":"session-navigator","name":"会话导航","description":"查找会话、查看可用父子关系并继续对话。","requirements":{"paseo":">=0.18.2"}}

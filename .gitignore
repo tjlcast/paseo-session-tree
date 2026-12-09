@@ -1,0 +1,15 @@
+# Downloaded Paseo source used for reference
+/paseo-src/
+
+# Dependencies and generated output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local conversation data and inspection files
+/fork-log.json
+/plugin/lineage-data.json
+/plugin/lineage-data.json.tmp
+
+# OS files
+.DS_Store
