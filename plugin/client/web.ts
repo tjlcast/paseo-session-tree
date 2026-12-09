@@ -43,3 +43,28 @@ export function attachOutsidePress(target:unknown,onOutside:()=>void):()=>void {
  events.addEventListener('pointerdown',listener,true);
  return ()=>events.removeEventListener('pointerdown',listener,true);
 }
+
+// Kept in the browser adapter so native clients retain the inline expand action.
+type HoverEvent={target:unknown;key?:string};
+type HoverElement={style:Record<string,string>;textContent:string|null;contains(node:unknown):boolean;appendChild(child:HoverElement):void;remove():void;setAttribute(name:string,value:string):void;getBoundingClientRect():{left:number;right:number;top:number;height:number};addEventListener(name:string,fn:(e:HoverEvent)=>void,options?:unknown):void;removeEventListener(name:string,fn:(e:HoverEvent)=>void,options?:unknown):void};
+export function attachReplyHover(target:unknown,text:string,colors:{surface2:string;foreground:string;border:string}):()=>void {
+ if(Platform.OS!=='web')return ()=>{};
+ const anchor=target as HoverElement;if(!anchor?.addEventListener)return ()=>{};
+ const browser=window as unknown as {innerWidth:number;innerHeight:number;document:{body:HoverElement;createElement(name:string):HoverElement};addEventListener:HoverElement['addEventListener'];removeEventListener:HoverElement['removeEventListener']};
+ let popup:HoverElement|null=null,openTimer:ReturnType<typeof setTimeout>|null=null,closeTimer:ReturnType<typeof setTimeout>|null=null;
+ const cancelClose=()=>{if(closeTimer)clearTimeout(closeTimer);closeTimer=null;};
+ const hide=()=>{if(openTimer)clearTimeout(openTimer);openTimer=null;cancelClose();popup?.remove();popup=null;};
+ const leave=()=>{if(openTimer)clearTimeout(openTimer);openTimer=null;cancelClose();closeTimer=setTimeout(hide,180);};
+ const enter=()=>{cancelClose();if(popup||openTimer)return;openTimer=setTimeout(()=>{openTimer=null;const rect=anchor.getBoundingClientRect(),width=Math.max(100,Math.min(440,browser.innerWidth-24)),height=Math.max(80,Math.min(360,browser.innerHeight-24));
+  const left=rect.left-width-8>=12?rect.left-width-8:rect.right+width+8<=browser.innerWidth-12?rect.right+8:Math.max(12,Math.min(rect.left,browser.innerWidth-width-12));
+  popup=browser.document.createElement('div');popup.setAttribute('role','tooltip');popup.setAttribute('aria-label','完整回复');popup.textContent=text;
+  Object.assign(popup.style,{position:'fixed',left:`${left}px`,top:`${Math.max(12,Math.min(rect.top,browser.innerHeight-height-12))}px`,width:`${width}px`,maxHeight:`${height}px`,boxSizing:'border-box',overflowY:'auto',overscrollBehavior:'contain',padding:'12px',border:`1px solid ${colors.border}`,borderRadius:'8px',background:colors.surface2,color:colors.foreground,fontSize:'13px',lineHeight:'1.6',fontFamily:'system-ui, sans-serif',whiteSpace:'pre-wrap',overflowWrap:'anywhere',userSelect:'text',boxShadow:'0 8px 28px rgba(0,0,0,0.22)',zIndex:'2147483647'});
+  popup.addEventListener('pointerenter',cancelClose);popup.addEventListener('pointerleave',leave);browser.document.body.appendChild(popup);const actualHeight=popup.getBoundingClientRect().height;popup.style.top=`${Math.max(12,Math.min(rect.top,browser.innerHeight-actualHeight-12))}px`;
+ },500);};
+ const outside=(e:HoverEvent)=>{if(!anchor.contains(e.target)&&!popup?.contains(e.target))hide();};
+ const key=(e:HoverEvent)=>{if(e.key==='Escape')hide();};
+ const scroll=(e:HoverEvent)=>{if(popup?.contains(e.target))return;hide();};
+ anchor.addEventListener('pointerenter',enter);anchor.addEventListener('pointerleave',leave);
+ browser.addEventListener('pointerdown',outside,true);browser.addEventListener('keydown',key);browser.addEventListener('scroll',scroll,true);browser.addEventListener('resize',hide);
+ return ()=>{hide();anchor.removeEventListener('pointerenter',enter);anchor.removeEventListener('pointerleave',leave);browser.removeEventListener('pointerdown',outside,true);browser.removeEventListener('keydown',key);browser.removeEventListener('scroll',scroll,true);browser.removeEventListener('resize',hide);};
+}

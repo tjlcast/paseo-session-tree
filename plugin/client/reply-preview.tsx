@@ -1,4 +1,5 @@
 import { useAgent,useRpc,type PluginAgentPanelProps } from '@getpaseo/plugin/client';
+import { ReplyHover } from './reply-hover';
 import { CopyAction } from './copy-action';
 import { transcript } from '../shared/transcript';
 import { ScrollView, copyText } from '@getpaseo/plugin/client/ui';
@@ -18,7 +19,7 @@ export function ReplyPreview({id,title,current,hostId,workspaceId,colors,detail,
   <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Pressable accessibilityRole="button" onPress={()=>{onSelect();void mark();}} style={{flex:1}}><Text style={{color:colors.foreground,fontWeight:'600'}} numberOfLines={2}>{current?'● 当前 · ':''}{title}</Text></Pressable>{status?.status==='running'||status?.status==='initializing'?<View accessibilityLabel={status.status==='initializing'?'会话正在启动':'会话正在运行'} accessibilityRole="progressbar" style={{padding:5}}><ActivityIndicator size="small" color={colors.accent}/></View>:null}{reply.data?.unread?<Pressable accessibilityLabel="新回复，点击标为已读" accessibilityRole="button" onPress={()=>void mark()} style={{padding:7}}><View style={{width:8,height:8,borderRadius:4,backgroundColor:colors.statusSuccess}}/></Pressable>:null}</View>
   <Text style={{color:colors.foregroundMuted,fontSize:11}} numberOfLines={2}>{detail}</Text>
   {reply.data?.text?<View style={{padding:7,borderRadius:5,backgroundColor:colors.surface2,gap:4}}>
-   {expanded?<ScrollView style={{maxHeight:220}}><Text selectable style={{color:colors.foreground,fontSize:12,lineHeight:18}}>{reply.data.text}</Text></ScrollView>:<Text style={{color:colors.foregroundMuted,fontSize:12,lineHeight:18}} numberOfLines={2}>{reply.data.text}</Text>}
+   {expanded?<ScrollView style={{maxHeight:220}}><Text selectable style={{color:colors.foreground,fontSize:12,lineHeight:18}}>{reply.data.text}</Text></ScrollView>:<ReplyHover text={reply.data.text} colors={colors}/>}
    <Pressable accessibilityRole="button" onPress={()=>{setExpanded(!expanded);void mark();}}><Text style={{color:colors.accent,fontSize:11}}>{expanded?'收起回复':'查看完整回复'}</Text></Pressable>
   </View>:null}
   <CopyAction busy={copying} colors={colors} onPress={()=>void copy()}/>
