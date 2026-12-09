@@ -1,11 +1,13 @@
 import {WorkspacePicker} from './workspaces';
-import type {ReactNode} from 'react';
 import {ForkAction} from './fork-action';
 import type { PluginAgentPanelProps } from '@getpaseo/plugin/client';
-import { useAgent, useAgents, usePaseo, useRpc } from '@getpaseo/plugin/client';
+import { useAgent, useAgents, usePaseo, useRpc, useWorkspace } from '@getpaseo/plugin/client';
 import type { PluginAgentSnapshot } from '@getpaseo/plugin';
 type AgentRef = ReturnType<typeof useAgents>[number] extends infer T ? Extract<T, { kind: 'agent' }> : never;
-import { ScrollView } from '@getpaseo/plugin/client/ui';
+import { Icon, ScrollView } from '@getpaseo/plugin/client/ui';
+import type {ScrollView as NativeScrollView} from 'react-native';
+import {listWorkspaceFavorites} from '../shared/workspaces';
+import {workspaceColumns} from '../shared/workspace-columns';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { attachOutsidePress } from './web';
@@ -25,12 +27,48 @@ function ChildRow({agentRef, parentId, colors, onSelect}: {agentRef:AgentRef; pa
   if(!a || a.parentAgentId!==parentId) return null;
   return <Pressable accessibilityRole="button" onPress={()=>onSelect(a.id)} style={{paddingVertical:4}}><Text style={{color:colors.accent}}>↳ {title(a)}</Text></Pressable>;
 }
-export function Panel(props:PluginAgentPanelProps){
- const [workspace,setWorkspace]=useState(props.workspaceId);
- useEffect(()=>setWorkspace(props.workspaceId),[props.workspaceId,props.host.id]);
- return <WorkspacePanel {...props} workspaceId={workspace} currentWorkspaceId={props.workspaceId} onLocateCurrent={()=>setWorkspace(props.workspaceId)} workspacePicker={disabled=><WorkspacePicker hostId={props.host.id} currentId={props.workspaceId} selectedId={workspace} onSelect={setWorkspace} colors={props.theme.colors} disabled={disabled}/>}/>;
+function WorkspaceColumn({props,id,currentId,name,collapsed,onToggle,width,columns,onBusyChange,onLocateCurrent,visible}:{props:PluginAgentPanelProps;id:string;currentId:string;name:string;collapsed:boolean;onToggle:()=>void;width:number;columns:boolean;onBusyChange:(id:string,busy:boolean)=>void;onLocateCurrent:()=>void;visible:boolean}){
+ const c=props.theme.colors,w=useWorkspace(id),label=w?.title||w?.name||name;
+ const [visited,setVisited]=useState(visible);
+ useEffect(()=>{if(visible)setVisited(true);},[visible]);
+ return <View style={{display:visible?'flex':'none',width,flexShrink:0,borderWidth:columns?1:0,borderColor:id===currentId?c.accent:c.border,borderRadius:10,overflow:'hidden',backgroundColor:c.surface0}}>
+  {columns?<Pressable accessibilityRole="button" accessibilityLabel={`${collapsed?'展开':'折叠'} workspace：${label}`} accessibilityState={{expanded:!collapsed}} onPress={onToggle} style={{padding:10,gap:6,borderBottomWidth:collapsed?0:1,borderColor:c.border,backgroundColor:c.surface1,flexDirection:collapsed?'column':'row',alignItems:'center'}}>
+   <Icon name={collapsed?'ChevronRight':'ChevronDown'} size={16} color={c.accent}/><Text numberOfLines={collapsed?5:1} style={{flex:collapsed?undefined:1,color:c.foreground,fontWeight:'600',fontSize:12}}>{label}</Text>{id===currentId?<Text style={{color:c.accent,fontSize:10}}>当前</Text>:null}
+  </Pressable>:null}
+  <View style={{display:collapsed&&columns?'none':'flex',flex:1,minHeight:0}}>
+   {!w?<Text style={{color:c.statusWarning,fontSize:11,padding:8}}>此 workspace 当前不可用，可能已归档或删除。</Text>:null}
+   {visible||visited?<WorkspacePanel {...props} workspaceId={id} currentWorkspaceId={currentId} onLocateCurrent={onLocateCurrent} onBusyChange={onBusyChange}/>:null}
+  </View>
+ </View>;
 }
-function WorkspacePanel({params,host,theme,navigation,workspaceId,currentWorkspaceId,onLocateCurrent,workspacePicker}:PluginAgentPanelProps&{currentWorkspaceId:string;onLocateCurrent:()=>void;workspacePicker:(disabled:boolean)=>ReactNode}) {
+export function Panel(props:PluginAgentPanelProps){
+ const c=props.theme.colors;
+ const [workspace,setWorkspace]=useState(props.workspaceId),[columns,setColumns]=useState(false),[collapsed,setCollapsed]=useState<Record<string,boolean>>({}),[width,setWidth]=useState(320),[busy,setBusy]=useState<Record<string,boolean>>({});
+ const scroll=useRef<NativeScrollView>(null),focus=useRef<string|null>(null);
+ const list=useRpc(listWorkspaceFavorites);
+ const favorites=useQuery({queryKey:['workspace-favorites',props.host.id],queryFn:()=>list({})}).data?.favorites||[];
+ const ids=workspaceColumns(props.workspaceId,favorites,workspace,columns);
+ // Retain mounted columns when toggling the layout so local message inputs survive.
+ const retained=[...new Set([...workspaceColumns(props.workspaceId,favorites,workspace,true),workspace])];
+ const current=useAgent(props.params.agentId,a=>({id:a.id,title:a.title}));
+ const locked=Object.values(busy).some(Boolean);
+ const expandedWidth=columns?Math.min(360,Math.max(280,width-12)):width;
+ useEffect(()=>{setWorkspace(props.workspaceId);setBusy({});focus.current=props.workspaceId;},[props.workspaceId,props.host.id]);
+ useEffect(()=>{if(!focus.current)return;const target=focus.current;let x=0;for(const id of ids){if(id===target){scroll.current?.scrollTo({x,animated:true});focus.current=null;return;}x+=(columns&&collapsed[id]?56:expandedWidth)+10;}},[workspace,columns,ids.join('|'),expandedWidth,collapsed]);
+ const choose=(id:string)=>{if(columns&&id!==props.workspaceId&&!favorites.some(w=>w.id===id))setColumns(false);focus.current=id;setCollapsed(old=>({...old,[id]:false}));setWorkspace(id);};
+ const reportBusy=useRef((id:string,value:boolean)=>setBusy(old=>old[id]===value?old:{...old,[id]:value})).current;
+ return <View onLayout={e=>setWidth(Math.max(1,e.nativeEvent.layout.width-24))} style={{flex:1,minHeight:0,backgroundColor:c.surface0,padding:12,gap:8}}>
+  <Text style={{color:c.foreground,fontSize:17,fontWeight:'700'}}>会话导航</Text>
+  <Text style={{color:c.foregroundMuted}}>当前：{current?title(current):props.params.agentId}</Text>
+  <Text style={{color:c.foregroundMuted,fontSize:12}}>自动识别基于原生历史摘要及消息匹配；存在歧义时不关联。</Text>
+  <WorkspacePicker hostId={props.host.id} currentId={props.workspaceId} selectedId={workspace} onSelect={choose} colors={c} disabled={locked} columns={columns} onColumnsChange={value=>{focus.current=value?props.workspaceId:workspace;setColumns(value);}}/>
+  {columns?<Text style={{color:c.foregroundMuted,fontSize:10}}>左右滚动查看分栏 · 点击栏标题展开或折叠</Text>:null}
+  <ScrollView ref={scroll} horizontal scrollEnabled={columns} style={{flex:1,minHeight:0}} contentContainerStyle={{gap:columns?10:0,flexGrow:1,alignItems:'stretch'}} keyboardShouldPersistTaps="handled">
+   {retained.map(id=><WorkspaceColumn key={`${props.host.id}:${id}`} props={props} id={id} currentId={props.workspaceId} name={favorites.find(w=>w.id===id)?.name||id} collapsed={!!collapsed[id]} onToggle={()=>setCollapsed(old=>({...old,[id]:!old[id]}))} width={columns&&collapsed[id]?56:expandedWidth} columns={columns} onBusyChange={reportBusy} onLocateCurrent={()=>choose(props.workspaceId)} visible={ids.includes(id)}/>)}
+  </ScrollView>
+ </View>;
+}
+function WorkspacePanel({params,host,theme,navigation,workspaceId,currentWorkspaceId,onLocateCurrent,onBusyChange}:PluginAgentPanelProps&{currentWorkspaceId:string;onLocateCurrent:()=>void;onBusyChange:(id:string,busy:boolean)=>void}) {
   const c=theme.colors, paseo=usePaseo();
   const fork=useRpc(forkMessage),read=useRpc(readLinks), write=useRpc(writeLink), move=useRpc(moveNode), qc=useQueryClient();
   const [moving,setMoving]=useState(false);
@@ -43,7 +81,6 @@ function WorkspacePanel({params,host,theme,navigation,workspaceId,currentWorkspa
   const refs=useAgents({where:a=>a.hostId===host.id && a.workspaceId===workspaceId && !a.background,orderBy:['lastActivityAt','desc']});
   const [selected,setSelected]=useState(workspaceId===currentWorkspaceId?params.agentId:''), [query,setQuery]=useState(''), [drafts,setDrafts]=useState<Record<string,string>>({}), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
   useEffect(()=>{setSelected(workspaceId===currentWorkspaceId?params.agentId:'');setQuery('');setPicking(false);setNotice('');setDetailsExpanded(false);},[params.agentId,host.id,workspaceId,currentWorkspaceId]);
-  const current=useAgent(params.agentId,a=>({id:a.id,title:a.title}));
   const selectedRef=refs.find(r=>r.id===selected);
   const selectedSnapshot=useAgent(selectedRef || selected,a=>({id:a.id,title:a.title,status:a.status,parentAgentId:a.parentAgentId,workspaceId:a.workspaceId}));
   const selectedAgent=selectedSnapshot?.workspaceId===workspaceId?selectedSnapshot:null;
@@ -53,6 +90,7 @@ function WorkspacePanel({params,host,theme,navigation,workspaceId,currentWorkspa
   const parent=useAgent(selectedAgent?.parentAgentId || '',a=>({id:a.id,title:a.title,workspaceId:a.workspaceId}));
   const visibleParent=parent?.workspaceId===workspaceId ? parent : null;
   useEffect(()=>{setPicking(false);},[selected,workspaceId,host.id]);
+  useEffect(()=>{onBusyChange(workspaceId,busy||moving);return ()=>onBusyChange(workspaceId,false);},[busy,moving,workspaceId,onBusyChange]);
   const draft=drafts[selected]||'';
   const button=(label:string, action:()=>void, disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={action} style={{paddingVertical:8,paddingHorizontal:10,backgroundColor:c.surface2,borderRadius:6,opacity:disabled?.5:1}}><Text style={{color:c.foreground}}>{label}</Text></Pressable>;
   const forkAttempt=useRef<{text:string;agentId:string;key:string}|null>(null);
@@ -63,11 +101,7 @@ function WorkspacePanel({params,host,theme,navigation,workspaceId,currentWorkspa
     try { const ref=paseo.agents.ref(target); const fresh=await ref.refresh(); if(!fresh || fresh.agent.workspaceId!==workspaceId || fresh.agent.archivedAt || fresh.agent.status==='running') throw new Error('会话不可用、已归档或正在运行'); await ref.send(text); setDrafts(old=>old[target]===text?{...old,[target]:''}:old); setNotice('消息已交给 Paseo。'); }
     catch(e){setNotice(`发送未确认：${e instanceof Error?e.message:String(e)}。请先打开会话核对，避免重复发送。`);} finally {setBusy(false);}
   }
-  return <View onTouchStart={()=>{if(Platform.OS!=='web')setDetailsExpanded(false);}} style={{flex:1,backgroundColor:c.surface0,padding:12,gap:8}}>
-    <Text style={{color:c.foreground,fontSize:17,fontWeight:'700'}}>会话导航</Text>
-    <Text style={{color:c.foregroundMuted}}>当前：{current?title(current):params.agentId}</Text>
-    <Text style={{color:c.foregroundMuted,fontSize:12}}>自动识别基于原生历史摘要及消息匹配；存在歧义时不关联。</Text>
-    {workspacePicker(busy||moving)}
+  return <View onTouchStart={()=>{if(Platform.OS!=='web')setDetailsExpanded(false);}} style={{flex:1,minHeight:0,backgroundColor:c.surface0,padding:8,gap:8}}>
     <TextInput accessibilityLabel="搜索会话" placeholder="搜索名称或 ID" placeholderTextColor={c.foregroundMuted} value={query} onChangeText={setQuery} style={{color:c.foreground,borderColor:c.border,borderWidth:1,borderRadius:6,padding:8}} />
     <SessionTree onOpen={navigation?id=>navigation.openAgent({agentId:id,serverId:host.id}):undefined} hostId={host.id} workspaceId={workspaceId} key={`${host.id}:${workspaceId}`} refs={refs} edges={edges} order={links.data?.order||[]} query={query} current={params.agentId} selected={selected} colors={c} onSelect={id=>{setSelected(id);setNotice('');setDetailsExpanded(true);}} disabled={moving||links.isLoading||!!query} onMove={async input=>{setMoving(true);try{const result=await move({workspaceId,...input});qc.setQueryData(['session-links',host.id,workspaceId],result);setNotice('已保存排序和分叉来源');}catch(e){setNotice(`拖动未保存：${e instanceof Error?e.message:String(e)}`);}finally{setMoving(false);}}} />
     {selectedAgent ? <View ref={detailsRef} collapsable={false} onTouchStart={event=>{if(Platform.OS!=='web')event.stopPropagation();}} style={{borderTopWidth:1,borderColor:c.border,paddingTop:8,flexShrink:1,maxHeight:'50%'}}>
