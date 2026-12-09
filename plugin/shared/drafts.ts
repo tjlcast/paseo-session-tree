@@ -1,6 +1,6 @@
 import {defineRpc} from '@getpaseo/plugin';
 import {z} from 'zod';
-export const draftSchema=z.object({id:z.string(),text:z.string(),applyAffixes:z.boolean().optional(),prefix:z.string().optional(),suffix:z.string().optional(),revision:z.number(),updatedAt:z.string(),delivery:z.enum(['draft','sending','sent','uncertain']).optional(),sentAt:z.string().optional(),archivedAt:z.string().optional(),sendCount:z.number().optional()});
+export const draftSchema=z.object({id:z.string(),text:z.string(),applyAffixes:z.boolean().optional(),prefix:z.string().optional(),suffix:z.string().optional(),revision:z.number(),updatedAt:z.string(),editedAt:z.string().optional(),delivery:z.enum(['draft','sending','sent','uncertain']).optional(),sentAt:z.string().optional(),archivedAt:z.string().optional(),sendCount:z.number().optional()});
 export type Draft=z.infer<typeof draftSchema>;
 const scope={workspaceId:z.string().min(1),agentId:z.string().min(1)};
 export const listDrafts=defineRpc({name:'drafts.list',input:z.object(scope),output:z.object({drafts:z.array(draftSchema),settings:z.object({prefix:z.string(),suffix:z.string(),revision:z.number()})})});
