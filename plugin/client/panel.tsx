@@ -3,11 +3,12 @@ import { useAgent, useAgents, usePaseo, useRpc } from '@getpaseo/plugin/client';
 import type { PluginAgentSnapshot } from '@getpaseo/plugin';
 type AgentRef = ReturnType<typeof useAgents>[number] extends infer T ? Extract<T, { kind: 'agent' }> : never;
 import { ScrollView } from '@getpaseo/plugin/client/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { attachOutsidePress } from './web';
 import { SessionTree } from './tree';
 import { readLinks, writeLink, moveNode } from '../shared/lineage';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View, Platform } from 'react-native';
 
 type Colors = PluginAgentPanelProps['theme']['colors'];
 const title = (a: Pick<PluginAgentSnapshot,'title'|'id'>) => a.title || a.id;
@@ -24,17 +25,19 @@ export function Panel({params,host,theme,navigation,workspaceId}:PluginAgentPane
   const c=theme.colors, paseo=usePaseo();
   const read=useRpc(readLinks), write=useRpc(writeLink), move=useRpc(moveNode), qc=useQueryClient();
   const [moving,setMoving]=useState(false);
-  const [detailsExpanded,setDetailsExpanded]=useState(true);
+  const [detailsExpanded,setDetailsExpanded]=useState(false);
+  const detailsRef=useRef<View>(null);
   const links=useQuery({queryKey:['session-links',host.id,workspaceId],queryFn:()=>read({workspaceId}),refetchInterval:30000});
   const [picking,setPicking]=useState(false);
   const edges=links.data?.edges || [];
   async function setParent(parent:string|null){try{await write({workspaceId,child:selected,parent}); await qc.invalidateQueries({queryKey:['session-links',host.id,workspaceId]}); setPicking(false);setNotice(parent?'已保存手动关联':'已移除关联');}catch(e){setNotice(`保存失败：${e instanceof Error?e.message:String(e)}`)}}
   const refs=useAgents({where:a=>a.hostId===host.id && a.workspaceId===workspaceId && !a.background,orderBy:['lastActivityAt','desc']});
   const [selected,setSelected]=useState(params.agentId), [query,setQuery]=useState(''), [drafts,setDrafts]=useState<Record<string,string>>({}), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
-  useEffect(()=>{setSelected(params.agentId); setNotice('');},[params.agentId,host.id,workspaceId]);
+  useEffect(()=>{setSelected(params.agentId); setNotice('');setDetailsExpanded(false);},[params.agentId,host.id,workspaceId]);
   const current=useAgent(params.agentId,a=>({id:a.id,title:a.title}));
   const selectedRef=refs.find(r=>r.id===selected);
   const selectedAgent=useAgent(selectedRef || selected,a=>({id:a.id,title:a.title,status:a.status,parentAgentId:a.parentAgentId}));
+  useEffect(()=>{if(!detailsExpanded)return;return attachOutsidePress(detailsRef.current,()=>setDetailsExpanded(false));},[detailsExpanded,selectedAgent?.id]);
   const forkEdge=edges.find(e=>e.child===selected);
   const forkParent=useAgent(forkEdge?.parent || '',a=>({id:a.id,title:a.title}));
   const parent=useAgent(selectedAgent?.parentAgentId || '',a=>({id:a.id,title:a.title,workspaceId:a.workspaceId}));
@@ -48,13 +51,13 @@ export function Panel({params,host,theme,navigation,workspaceId}:PluginAgentPane
     try { const ref=paseo.agents.ref(target); const fresh=await ref.refresh(); if(!fresh || fresh.agent.archivedAt || fresh.agent.status==='running') throw new Error('会话不可用、已归档或正在运行'); await ref.send(text); setDrafts(old=>old[target]===text?{...old,[target]:''}:old); setNotice('消息已交给 Paseo。'); }
     catch(e){setNotice(`发送未确认：${e instanceof Error?e.message:String(e)}。请先打开会话核对，避免重复发送。`);} finally {setBusy(false);}
   }
-  return <View style={{flex:1,backgroundColor:c.surface0,padding:12,gap:8}}>
+  return <View onTouchStart={()=>{if(Platform.OS!=='web')setDetailsExpanded(false);}} style={{flex:1,backgroundColor:c.surface0,padding:12,gap:8}}>
     <Text style={{color:c.foreground,fontSize:17,fontWeight:'700'}}>会话导航</Text>
     <Text style={{color:c.foregroundMuted}}>当前：{current?title(current):params.agentId}</Text>
     <Text style={{color:c.foregroundMuted,fontSize:12}}>自动识别基于原生历史摘要及消息匹配；存在歧义时不关联。</Text>
     <TextInput accessibilityLabel="搜索会话" placeholder="搜索名称或 ID" placeholderTextColor={c.foregroundMuted} value={query} onChangeText={setQuery} style={{color:c.foreground,borderColor:c.border,borderWidth:1,borderRadius:6,padding:8}} />
-    <SessionTree hostId={host.id} workspaceId={workspaceId} key={`${host.id}:${workspaceId}`} refs={refs} edges={edges} order={links.data?.order||[]} query={query} current={params.agentId} selected={selected} colors={c} onSelect={id=>{setSelected(id);setNotice('');}} disabled={moving||links.isLoading||!!query} onMove={async input=>{setMoving(true);try{const result=await move({workspaceId,...input});qc.setQueryData(['session-links',host.id,workspaceId],result);setNotice('已保存排序和分叉来源');}catch(e){setNotice(`拖动未保存：${e instanceof Error?e.message:String(e)}`);}finally{setMoving(false);}}} />
-    {selectedAgent ? <View style={{borderTopWidth:1,borderColor:c.border,paddingTop:8,flexShrink:1,maxHeight:'50%'}}>
+    <SessionTree hostId={host.id} workspaceId={workspaceId} key={`${host.id}:${workspaceId}`} refs={refs} edges={edges} order={links.data?.order||[]} query={query} current={params.agentId} selected={selected} colors={c} onSelect={id=>{setSelected(id);setNotice('');setDetailsExpanded(true);}} disabled={moving||links.isLoading||!!query} onMove={async input=>{setMoving(true);try{const result=await move({workspaceId,...input});qc.setQueryData(['session-links',host.id,workspaceId],result);setNotice('已保存排序和分叉来源');}catch(e){setNotice(`拖动未保存：${e instanceof Error?e.message:String(e)}`);}finally{setMoving(false);}}} />
+    {selectedAgent ? <View ref={detailsRef} collapsable={false} onTouchStart={event=>{if(Platform.OS!=='web')event.stopPropagation();}} style={{borderTopWidth:1,borderColor:c.border,paddingTop:8,flexShrink:1,maxHeight:'50%'}}>
       <Pressable accessibilityRole="button" accessibilityLabel={detailsExpanded?'折叠会话详情与消息':'展开会话详情与消息'} accessibilityState={{expanded:detailsExpanded}} onPress={()=>setDetailsExpanded(value=>!value)} style={{paddingVertical:7,gap:4}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Text style={{color:c.foreground,fontWeight:'600',flex:1}}>{detailsExpanded?'▾':'▸'} 会话详情与消息</Text><Text style={{color:c.foregroundMuted,fontSize:12}}>{busy?'发送中…':!detailsExpanded&&draft.trim()?'有草稿':detailsExpanded?'收起':'展开'}</Text></View>
         <Text style={{color:c.foregroundMuted,fontSize:12}} numberOfLines={1}>已选择：{title(selectedAgent)}</Text>
