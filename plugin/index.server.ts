@@ -1,6 +1,7 @@
 import type { PluginServerContext, PluginHandlerContext } from '@getpaseo/plugin/server';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { readLinks, writeLink, moveNode } from './shared/lineage';
+import { registerFork } from './server/fork';
 import { registerTranscript } from './server/transcript';
 import { registerDrafts } from './server/drafts';
 import { registerReplies } from './server/replies';
@@ -17,6 +18,7 @@ export default function contribute(server:PluginServerContext){
  const stopDrafts=registerDrafts(server);
  registerReplies(server);
  registerTranscript(server);
+ registerFork(server);
  server.handle(readLinks,async({workspaceId})=>merged(workspaceId,(await read())[workspaceId]||{links:[],order:[]}));
  async function save(input:{workspaceId:string;child:string;parent:string|null;before?:string|null;siblings?:string[]},context:PluginHandlerContext){
   let result:{edges:Edge[];order:string[]}={edges:[],order:[]};

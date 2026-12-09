@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec=promisify(execFile);
-type Agent={id:string; workspaceId?:string; title?:string; cwd?:string; persistence?:{provider?:string;sessionId?:string}};
+type Agent={id:string;metadata?:Record<string,unknown>; workspaceId?:string; title?:string; cwd?:string; persistence?:{provider?:string;sessionId?:string}};
 type Message={role:string;text:string};
 export function matchSummary(summary:string, candidate:Pick<Agent,'title'|'cwd'>, messages:Message[]):boolean {
  const parts=summary.match(/^<chat-history-summary>\nChat history from a previous Paseo agent\.\n([\s\S]*?)\n\n([\s\S]*?)\n<\/chat-history-summary>$/);
@@ -25,7 +25,7 @@ export async function detect(workspaceId:string):Promise<Array<{child:string;par
  const all=(await agents()).filter(a=>a.workspaceId===workspaceId&&a.persistence?.provider==='codex'&&a.persistence.sessionId);if(!all.length)return [];const paths=await rolloutPaths();const histories=new Map<string,Message[]>();
  await Promise.all(all.map(async a=>{const path=paths.get(a.persistence!.sessionId!);if(path){try{histories.set(a.id,await readMessages(path));}catch{/* unavailable history */}}}));
  const edges:Array<{child:string;parent:string}>=[];
- for(const child of all){const history=histories.get(child.id)||[];const summaries=history.flatMap(m=>m.role==='user'?[...m.text.matchAll(/<chat-history-summary>\nChat history from a previous Paseo agent\.[\s\S]*?\n<\/chat-history-summary>/g)].map(x=>x[0]):[]);if(summaries.length!==1)continue;
+ for(const child of all){const explicit=child.metadata?.['session-navigator.fork'] as {parentId?:string}|undefined;if(explicit?.parentId&&explicit.parentId!==child.id&&all.some(a=>a.id===explicit.parentId)){edges.push({child:child.id,parent:explicit.parentId});continue;}const history=histories.get(child.id)||[];const summaries=history.flatMap(m=>m.role==='user'?[...m.text.matchAll(/<chat-history-summary>\nChat history from a previous Paseo agent\.[\s\S]*?\n<\/chat-history-summary>/g)].map(x=>x[0]):[]);if(summaries.length!==1)continue;
   const matches=all.filter(a=>a.id!==child.id&&matchSummary(summaries[0],a,histories.get(a.id)||[]));if(matches.length===1)edges.push({child:child.id,parent:matches[0].id}); }
  return edges;
 }

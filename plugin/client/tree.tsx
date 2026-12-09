@@ -40,7 +40,7 @@ export function SessionTree({refs,edges,order,query,current,selected,colors,onSe
    {rows.map(({node,depth,parent})=>{const over=drop?.target===node.id;return <View key={node.id} ref={v=>{if(v)views.current.set(node.id,v);else views.current.delete(node.id);}} style={{marginLeft:Math.min(depth,10)*16,marginBottom:5,borderRadius:7,borderWidth:1,borderColor:over?colors.accent:node.id===selected?colors.accent:colors.border,borderTopWidth:over&&drop.zone==='before'?4:1,borderBottomWidth:over&&drop.zone==='after'?4:1,backgroundColor:over&&drop.zone==='inside'?colors.surface2:undefined,opacity:drag===node.id?.45:1,flexDirection:'row'}}>
     <DragHandle label={`长按拖动 ${node.title}`} disabled={disabled} color={colors.foregroundMuted} onStart={(x,y)=>begin(node.id,x,y)} onMove={move} onEnd={finish} onCancel={clear}/>
 
-    <ReplyPreview onOpen={onOpen?()=>onOpen(node.id):undefined} id={node.id} title={node.title} current={node.id===current} hostId={hostId} workspaceId={workspaceId} colors={colors} onSelect={()=>onSelect(node.id)} detail={`${node.status} · ${node.id.slice(0,8)}
+    <ReplyPreview onNavigate={onOpen} onOpen={onOpen?()=>onOpen(node.id):undefined} id={node.id} title={node.title} current={node.id===current} hostId={hostId} workspaceId={workspaceId} colors={colors} onSelect={()=>onSelect(node.id)} detail={`${node.status} · ${node.id.slice(0,8)}
 分叉来源：${parent?(nodes[parent]?.title||parent):'未记录'}${parent?(edges.find(e=>e.child===node.id)?.source==='auto'?'（自动）':'（手动）'):''}`}/>
 
    </View>;})}
