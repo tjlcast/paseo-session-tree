@@ -3,6 +3,7 @@ import { useAgent, useAgents } from '@getpaseo/plugin/client';
 import { ScrollView } from '@getpaseo/plugin/client/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View, Pressable, Platform } from 'react-native';
+import { ReplyPreview } from './reply-preview';
 import { attachDesktopDrag } from './web';
 import { flatten, type Edge, type Node } from '../shared/tree';
 type AgentRef=Extract<ReturnType<typeof useAgents>[number],{kind:'agent'}>;
@@ -14,7 +15,7 @@ function DragHandle({label,disabled,color,onStart,onMove,onEnd,onCancel}:{label:
  return <View ref={ref} collapsable={false} accessibilityLabel={label} accessibilityRole="button" onStartShouldSetResponder={()=>!disabled&&Platform.OS!=='web'} onResponderGrant={e=>onStart(e.nativeEvent.pageX,e.nativeEvent.pageY)} onResponderMove={e=>onMove(e.nativeEvent.pageX,e.nativeEvent.pageY)} onResponderRelease={onEnd} onResponderTerminate={onCancel} onResponderTerminationRequest={()=>false} style={{width:34,justifyContent:'center',alignItems:'center'}}><Text selectable={false} style={{color,fontSize:23}}>⠿</Text></View>;
 }
 function Observe({agentRef,report}:{agentRef:AgentRef;report:(n:Node)=>void}){const a=useAgent(agentRef,x=>({id:x.id,title:x.title||x.id,status:x.status}));useEffect(()=>{if(a)report(a);},[a?.id,a?.title,a?.status,report]);return null;}
-export function SessionTree({refs,edges,order,query,current,selected,colors,onSelect,onMove,disabled}:{refs:readonly AgentRef[];edges:Edge[];order:string[];query:string;current:string;selected:string;colors:PluginAgentPanelProps['theme']['colors'];onSelect:(id:string)=>void;onMove:(move:Move)=>Promise<void>;disabled:boolean}){
+export function SessionTree({refs,edges,order,query,current,selected,colors,onSelect,onMove,disabled,hostId,workspaceId}:{refs:readonly AgentRef[];edges:Edge[];order:string[];query:string;current:string;selected:string;colors:PluginAgentPanelProps['theme']['colors'];onSelect:(id:string)=>void;onMove:(move:Move)=>Promise<void>;disabled:boolean;hostId:string;workspaceId:string}){
  const [nodes,setNodes]=useState<Record<string,Node>>({});const report=useCallback((n:Node)=>setNodes(old=>{const p=old[n.id];return p?.title===n.title&&p.status===n.status?old:{...old,[n.id]:n};}),[]);
  const rows=flatten(refs.flatMap(r=>nodes[r.id]?[nodes[r.id]]:[]),edges,order,query);
  const views=useRef(new Map<string,View>()),bounds=useRef(new Map<string,{y:number;height:number}>());const root=useRef<View>(null);
@@ -39,7 +40,9 @@ export function SessionTree({refs,edges,order,query,current,selected,colors,onSe
    {rows.map(({node,depth,parent})=>{const over=drop?.target===node.id;return <View key={node.id} ref={v=>{if(v)views.current.set(node.id,v);else views.current.delete(node.id);}} style={{marginLeft:Math.min(depth,10)*16,marginBottom:5,borderRadius:7,borderWidth:1,borderColor:over?colors.accent:node.id===selected?colors.accent:colors.border,borderTopWidth:over&&drop.zone==='before'?4:1,borderBottomWidth:over&&drop.zone==='after'?4:1,backgroundColor:over&&drop.zone==='inside'?colors.surface2:undefined,opacity:drag===node.id?.45:1,flexDirection:'row'}}>
     <DragHandle label={`长按拖动 ${node.title}`} disabled={disabled} color={colors.foregroundMuted} onStart={(x,y)=>begin(node.id,x,y)} onMove={move} onEnd={finish} onCancel={clear}/>
 
-    <Pressable accessibilityRole="button" onPress={()=>onSelect(node.id)} style={{padding:9,flex:1}}><Text style={{color:colors.foreground,fontWeight:'600'}} numberOfLines={2}>{node.id===current?'● 当前 · ':''}{node.title}</Text><Text style={{color:colors.foregroundMuted,fontSize:11}} numberOfLines={2}>{node.status} · {node.id.slice(0,8)}{'\n'}分叉来源：{parent?(nodes[parent]?.title||parent):'未记录'}{parent?(edges.find(e=>e.child===node.id)?.source==='auto'?'（自动）':'（手动）'):''}</Text></Pressable>
+    <ReplyPreview id={node.id} title={node.title} current={node.id===current} hostId={hostId} workspaceId={workspaceId} colors={colors} onSelect={()=>onSelect(node.id)} detail={`${node.status} · ${node.id.slice(0,8)}
+分叉来源：${parent?(nodes[parent]?.title||parent):'未记录'}${parent?(edges.find(e=>e.child===node.id)?.source==='auto'?'（自动）':'（手动）'):''}`}/>
+
    </View>;})}
   </ScrollView>
  </View>;

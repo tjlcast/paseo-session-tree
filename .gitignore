@@ -13,3 +13,6 @@ dist/
 
 # OS files
 .DS_Store
+
+/plugin/reply-read-state.json
+/plugin/reply-read-state.json.tmp
