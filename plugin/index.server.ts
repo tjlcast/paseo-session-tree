@@ -14,7 +14,7 @@ async function read():Promise<Data>{try{const raw=JSON.parse(await readFile(path
 async function merged(workspaceId:string,state:State){let auto:Edge[]=[];try{auto=await detect(workspaceId);}catch(e){console.error('[session-navigator] 自动识别失败',e);}return {edges:[...state.links.filter((e):e is {child:string;parent:string}=>e.parent!==null).map(e=>({...e,source:'manual' as const})),...auto.filter(e=>!state.links.some(m=>m.child===e.child)).map(e=>({...e,source:'auto' as const}))],order:state.order};}
 async function validate(context:PluginHandlerContext,workspaceId:string,ids:string[]){for(const id of new Set(ids)){const result=await context.paseo.agents.ref(id).refresh();if(!result||result.agent.workspaceId!==workspaceId)throw new Error('会话已不可用或不在当前工作空间');}}
 export default function contribute(server:PluginServerContext){
- registerDrafts(server);
+ const stopDrafts=registerDrafts(server);
  registerReplies(server);
  registerTranscript(server);
  server.handle(readLinks,async({workspaceId})=>merged(workspaceId,(await read())[workspaceId]||{links:[],order:[]}));
@@ -28,5 +28,5 @@ export default function contribute(server:PluginServerContext){
    data[workspaceId]=state;await writeFile(path+'.tmp',JSON.stringify(data,null,2),{mode:0o600});await rename(path+'.tmp',path);result=await merged(workspaceId,state);
   });serial=work.catch(()=>{});await work;return result;
  }
- server.handle(writeLink,save);server.handle(moveNode,save);return ()=>{};
+ server.handle(writeLink,save);server.handle(moveNode,save);return ()=>{stopDrafts();};
 }

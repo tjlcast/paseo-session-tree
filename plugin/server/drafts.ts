@@ -1,5 +1,6 @@
 import type {PluginServerContext,PluginHandlerContext} from '@getpaseo/plugin/server';
 import {readFile,writeFile,rename} from 'node:fs/promises';
+import {localAgentIds,startDeletedDraftCleanup} from './deleted-drafts';
 import {randomUUID} from 'node:crypto';
 import {listDrafts,createDraft,saveDraft,deleteDraft,clearDrafts,sendDraft,restoreDraft,saveAffixes,archiveDraft,archiveAllDrafts,type Draft} from '../shared/drafts';
 const path='/Users/jialiangtang/Desktop/printer/paseo-session-tree/plugin/drafts-data.json';
@@ -11,6 +12,7 @@ export function registerDrafts(server:PluginServerContext){
  const empty=():Bucket=>({drafts:[],settings:{prefix:'',suffix:'',revision:0}});
  async function load():Promise<Record<string,Bucket>>{try{const data=JSON.parse(await readFile(path,'utf8'));for(const key of Object.keys(data)){if(Array.isArray(data[key])){const drafts=data[key] as Draft[];const previous=[...drafts].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).find(d=>d.prefix||d.suffix);data[key]={drafts,settings:{prefix:previous?.prefix||'',suffix:previous?.suffix||'',revision:0}};}}return data;}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return {};throw e;}}
 
+ const stopCleanup=startDeletedDraftCleanup(localAgentIds,async ids=>{const task=serial.then(async()=>{const live=await localAgentIds(),data=await load();let changed=false;for(const [key,bucket]of Object.entries(data)){const id=key.slice(key.lastIndexOf(':')+1);if(ids.has(id)&&!live.has(id)&&bucket.drafts.length){bucket.drafts=[];changed=true;}}if(changed){await writeFile(path+'.tmp',JSON.stringify(data),{mode:0o600});await rename(path+'.tmp',path);}});serial=task.catch(()=>{});await task;});
  async function validate(input:{workspaceId:string;agentId:string},context:PluginHandlerContext){const a=await context.paseo.agents.ref(input.agentId).refresh();if(!a||a.agent.workspaceId!==input.workspaceId)throw new Error('会话不在当前工作空间');}
  function mutate<T>(input:{workspaceId:string;agentId:string},context:PluginHandlerContext,change:(drafts:Draft[],settings:Settings)=>T):Promise<T>{let result:T;const task=serial.then(async()=>{await validate(input,context);const data=await load(),key=input.workspaceId+':'+input.agentId,bucket=data[key]||empty();result=change(bucket.drafts,bucket.settings);data[key]=bucket;await writeFile(path+'.tmp',JSON.stringify(data),{mode:0o600});await rename(path+'.tmp',path);});serial=task.catch(()=>{});return task.then(()=>result!);}
  server.handle(listDrafts,async(input,context)=>{await validate(input,context);await serial;return (await load())[input.workspaceId+':'+input.agentId]||empty();});
@@ -28,4 +30,5 @@ export function registerDrafts(server:PluginServerContext){
  server.handle(restoreDraft,(input,context)=>mutate(input,context,drafts=>{const d=checkRevision(drafts,input.id,input.revision);if(d.delivery==='sending')throw new Error('正在发送，请稍后恢复');delete d.archivedAt;d.revision++;d.updatedAt=new Date().toISOString();return d;}));
  server.handle(clearDrafts,(input,context)=>mutate(input,context,drafts=>{const target=drafts.filter(d=>!!d.archivedAt===!!input.archived);if(target.length!==input.expected.length||new Set(input.expected.map(d=>d.id)).size!==target.length)throw new Error('草稿列表已变化，请重新打开后确认清空');for(const d of input.expected){const found=checkRevision(target,d.id,d.revision);if(found.delivery==='sending')throw new Error('有草稿正在发送，请稍后清空');}const ids=new Set(target.map(d=>d.id));for(let i=drafts.length-1;i>=0;i--)if(ids.has(drafts[i].id))drafts.splice(i,1);return {ok:true};}));
  server.handle(deleteDraft,(input,context)=>mutate(input,context,drafts=>{if(checkRevision(drafts,input.id,input.revision).delivery==='sending')throw new Error('草稿正在发送，请稍后删除');drafts.splice(drafts.findIndex(d=>d.id===input.id),1);return {ok:true};}));
+ return stopCleanup;
 }
