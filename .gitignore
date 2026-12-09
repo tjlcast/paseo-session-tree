@@ -19,3 +19,6 @@ dist/
 
 /plugin/drafts-data.json
 /plugin/drafts-data.json.tmp
+
+/plugin/workspace-favorites.json
+/plugin/workspace-favorites.json.tmp
