@@ -1,7 +1,14 @@
 export type TranscriptMessage={role:'user'|'assistant';text:string};
 export function recentSeparator(keep=6){return `\n\n 下面是最近 ${keep} 次对话的消息 \n\n`;}
 export const RECENT_SEPARATOR=recentSeparator();
-export function formatMessages(messages:readonly TranscriptMessage[]){return messages.map(m=>`${m.role==='user'?'User':'Assistant'}:\n${m.text}`).join('\n\n');}
+/** Fence role-like quotations so pasted Assistant: text cannot masquerade as exported replies. */
+function messageBody(message:TranscriptMessage){
+ if(message.role!=='user'||!/^\s*(?:User|Assistant):\s*$/m.test(message.text))return message.text;
+ const longest=Math.max(0,...[...message.text.matchAll(/`+/g)].map(match=>match[0].length));
+ const fence='`'.repeat(Math.max(3,longest+1));
+ return `${fence}text\n${message.text}\n${fence}`;
+}
+export function formatMessages(messages:readonly TranscriptMessage[]){return messages.map(m=>`${m.role==='user'?'User':'Assistant'}:\n${messageBody(m)}`).join('\n\n');}
 /** Consecutive assistant updates belong to a single user-assistant round. */
 export function completedRoundStarts(messages:readonly TranscriptMessage[]){
  const starts:number[]=[];let pending:number|null=null;
