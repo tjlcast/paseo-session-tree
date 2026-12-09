@@ -1,0 +1,10 @@
+import {defineRpc} from '@getpaseo/plugin';
+import {z} from 'zod';
+export const draftSchema=z.object({id:z.string(),text:z.string(),revision:z.number(),updatedAt:z.string()});
+export type Draft=z.infer<typeof draftSchema>;
+const scope={workspaceId:z.string().min(1),agentId:z.string().min(1)};
+export const listDrafts=defineRpc({name:'drafts.list',input:z.object(scope),output:z.object({drafts:z.array(draftSchema)})});
+export const createDraft=defineRpc({name:'drafts.create',input:z.object(scope),output:draftSchema});
+export const saveDraft=defineRpc({name:'drafts.save',input:z.object({...scope,id:z.string(),text:z.string(),revision:z.number()}),output:draftSchema});
+export const deleteDraft=defineRpc({name:'drafts.delete',input:z.object({...scope,id:z.string(),revision:z.number()}),output:z.object({ok:z.boolean()})});
+export const clearDrafts=defineRpc({name:'drafts.clear',input:z.object({...scope,expected:z.array(z.object({id:z.string(),revision:z.number()}))}),output:z.object({ok:z.boolean()})});

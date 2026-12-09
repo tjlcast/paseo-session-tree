@@ -16,3 +16,6 @@ dist/
 
 /plugin/reply-read-state.json
 /plugin/reply-read-state.json.tmp
+
+/plugin/drafts-data.json
+/plugin/drafts-data.json.tmp

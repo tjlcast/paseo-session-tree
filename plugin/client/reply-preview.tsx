@@ -1,5 +1,6 @@
 import { useAgent,useRpc,type PluginAgentPanelProps } from '@getpaseo/plugin/client';
 import { ReplyHover } from './reply-hover';
+import { Drafts } from './drafts';
 import { CopyAction } from './copy-action';
 import { transcript } from '../shared/transcript';
 import { ScrollView, copyText } from '@getpaseo/plugin/client/ui';
@@ -22,7 +23,7 @@ export function ReplyPreview({id,title,current,hostId,workspaceId,colors,detail,
    {expanded?<ScrollView style={{maxHeight:220}}><Text selectable style={{color:colors.foreground,fontSize:12,lineHeight:18}}>{reply.data.text}</Text></ScrollView>:<ReplyHover text={reply.data.text} colors={colors}/>}
    <Pressable accessibilityRole="button" onPress={()=>{setExpanded(!expanded);void mark();}}><Text style={{color:colors.accent,fontSize:11}}>{expanded?'收起回复':'查看完整回复'}</Text></Pressable>
   </View>:null}
-  <CopyAction busy={copying} colors={colors} onPress={()=>void copy()}/>
+  <View style={{flexDirection:'row',alignItems:'center',gap:7}}><CopyAction busy={copying} colors={colors} onPress={()=>void copy()}/><Drafts agentId={id} workspaceId={workspaceId} hostId={hostId} title={title} colors={colors}/></View>
   {copyStatus?<Text style={{color:colors.foregroundMuted,fontSize:11}}>{copyStatus}</Text>:null}
   {error||reply.error?<Text style={{color:colors.foregroundMuted,fontSize:11}}>{error||'最新回复暂时无法读取'}</Text>:null}
  </View>;
