@@ -27,6 +27,6 @@ export function combineSummary(summary:string,recentText:string,keep=6){return r
 
 /** Select the most recent older rounds; the preserved recent rounds are separate. */
 export function selectOlderRounds(rounds:readonly string[],maximum:number){
- if(!Number.isSafeInteger(maximum)||maximum<1||maximum>rounds.length)throw new Error('请输入范围内的问答对数');
- return {text:rounds.slice(-maximum).join('\n\n'),pairs:maximum,omittedPairs:rounds.length-maximum};
+ if(!Number.isSafeInteger(maximum)||maximum<0||maximum>rounds.length)throw new Error('请输入范围内的问答对数');
+ return {text:maximum===0?'':rounds.slice(-maximum).join('\n\n'),pairs:maximum,omittedPairs:rounds.length-maximum};
 }
