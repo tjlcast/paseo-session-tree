@@ -105,3 +105,7 @@ AI 改名确认时，将原名称保存在会话 metadata 的标题历史中；�
 命名窗口的关闭、遮罩退出和「后台运行」只隐藏窗口，不取消任务。魔杖保持可点击并带运行指示，节点提供「查看」与显式停止入口；后台完成后在节点显示候选名称并提示等待确认，不自动改名。关闭侧边面板或节点卸载不会取消任务，重新打开后从插件服务恢复该会话最新的未确认任务／建议；已确认或已丢弃的任务不恢复。需要终止时点击「停止 AI 处理」，成功后可修改要求重新生成。后台运行限本次插件服务生命周期，插件重新加载会停止未完成的任务。
 
 命名要求默认预填两行：`类型>会话概要`、`类型有： 研发、闲聊、调研等等`，可直接编辑。新建议默认使用 `类型>会话概要`，概要仍最多 20 个字；旧的方括号格式建议仍可确认使用。
+
+## 草稿数据目录
+
+草稿保存在当前 Paseo 服务所在电脑的 `PASEO_HOME/plugin-data/session-navigator/drafts-data.json`；未设置 PASEO_HOME 时使用用户主目录下的 `.paseo/plugin-data/session-navigator/drafts-data.json`（Windows 例如 `C:\Users\用户名\.paseo\plugin-data\session-navigator\drafts-data.json`）。保存时自动创建目录，不依赖安装位置。升级后若新位置尚无数据，会兼容读取用户主目录下原 `Desktop/printer/paseo-session-tree/plugin/drafts-data.json`，下次保存写入新位置，旧文件保留。其他安装位置的旧草稿可在停止插件后手动复制到新位置。各电脑的数据独立，不会自动同步。

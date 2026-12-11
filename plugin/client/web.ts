@@ -34,11 +34,11 @@ export function attachDesktopDrag(target:unknown, callbacks:{start(x:number,y:nu
  return ()=>{if(pointer!==null){release();callbacks.cancel();}element.removeEventListener('pointerdown',down);element.removeEventListener('contextmenu',menu);events.removeEventListener('pointermove',move);events.removeEventListener('pointerup',up);events.removeEventListener('pointercancel',cancel);if(old&&element.style)Object.assign(element.style,old);};
 }
 
-export function attachOutsidePress(target:unknown,onOutside:()=>void):()=>void {
+export function attachOutsidePress(target:unknown,onOutside:()=>void,alsoInsideId?:string):()=>void {
  if(Platform.OS!=='web')return ()=>{};
- const element=target as {contains?(node:unknown):boolean};if(!element?.contains)return ()=>{};
+ const element=target as {contains?(node:unknown):boolean;ownerDocument?:{getElementById(id:string):{contains(node:unknown):boolean}|null}};if(!element?.contains)return ()=>{};
  const events=window as unknown as {addEventListener(name:string,fn:(event:{target:unknown})=>void,capture:boolean):void;removeEventListener(name:string,fn:(event:{target:unknown})=>void,capture:boolean):void};
- const listener=(event:{target:unknown})=>{if(!element.contains!(event.target))onOutside();};
+ const listener=(event:{target:unknown})=>{if(!element.contains!(event.target)&&!(alsoInsideId&&element.ownerDocument?.getElementById(alsoInsideId)?.contains(event.target)))onOutside();};
  // Capture also observes clicks handled/stopped by the tree or the host app.
  events.addEventListener('pointerdown',listener,true);
  return ()=>events.removeEventListener('pointerdown',listener,true);
