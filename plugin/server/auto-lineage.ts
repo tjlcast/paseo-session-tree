@@ -1,3 +1,4 @@
+import {knownSessionTitles} from '../shared/title-history';
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -6,11 +7,11 @@ import { promisify } from 'node:util';
 const exec=promisify(execFile);
 type Agent={id:string;metadata?:Record<string,unknown>; workspaceId?:string; title?:string; cwd?:string; persistence?:{provider?:string;sessionId?:string}};
 type Message={role:string;text:string};
-export function matchSummary(summary:string, candidate:Pick<Agent,'title'|'cwd'>, messages:Message[]):boolean {
+export function matchSummary(summary:string, candidate:Pick<Agent,'title'|'cwd'|'metadata'>, messages:Message[]):boolean {
  const parts=summary.match(/^<chat-history-summary>\nChat history from a previous Paseo agent\.\n([\s\S]*?)\n\n([\s\S]*?)\n<\/chat-history-summary>$/);
  if(!parts) return false;
  const title=parts[1].match(/^Source agent: (.*)$/m)?.[1], cwd=parts[1].match(/^Source directory: (.*)$/m)?.[1];
- if(!title||title!==candidate.title || (cwd && cwd!==candidate.cwd)) return false;
+ if(!title||!knownSessionTitles(candidate.title,candidate.metadata).includes(title) || (cwd && cwd!==candidate.cwd)) return false;
  const chunks=[...parts[2].matchAll(/(?:^|\n)\[(User|Assistant)\] ([\s\S]*?)(?=\n\[(?:User|Assistant|Tool)\] |$)/g)];
  if(!chunks.length) return false;
  let index=0;

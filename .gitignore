@@ -26,3 +26,5 @@ dist/
 /plugin/.compression-workspaces/
 
 /plugin/.verification/
+
+/plugin/.naming-workspaces/
